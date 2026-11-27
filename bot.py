@@ -48,6 +48,7 @@ MIN_STOCK_PRICE = 10.0
 MAX_STOCK_PRICE = 200.0
 
 TRADE_LOG_FILE = "trades_history_account1.csv"
+GOOGLE_SHEETS_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbwskW8bVGFLUVxPS23d3NiyGhcBbQo-13-Wf7Oowfu7N6nwoEljxZgqPqEff3HJlbPQ/exec"
 
 def init_trade_log():
     if not os.path.exists(TRADE_LOG_FILE):
