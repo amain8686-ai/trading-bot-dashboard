@@ -115,6 +115,20 @@ def get_alpaca_client(acc_config):
     return None
 
 
+def _parse_csv_safely(source) -> pd.DataFrame:
+  try:
+    return pd.read_csv(source, on_bad_lines="skip")
+  except Exception:
+    if hasattr(source, "seek"):
+      source.seek(0)
+    return pd.read_csv(
+        source,
+        sep=None,
+        engine="python",
+        on_bad_lines="skip",
+    )
+
+
 @st.cache_data(ttl=15)
 def load_sheet_csv(sheet_url: str) -> pd.DataFrame:
   url = sheet_url.strip()
@@ -131,8 +145,8 @@ def load_sheet_csv(sheet_url: str) -> pd.DataFrame:
           if key in data and isinstance(data[key], list):
             return pd.DataFrame(data[key])
       return pd.DataFrame(data)
-    return pd.read_csv(StringIO(text))
-  return pd.read_csv(url)
+    return _parse_csv_safely(StringIO(text))
+  return _parse_csv_safely(url)
 
 
 def color_pnl(val):
