@@ -98,6 +98,8 @@ ACCOUNTS = {
         "API_KEY": "PKONPSR4FHWZVN635KRBPCFVTR",
         "SECRET_KEY": "4eBi5T7oDnQfXd2ErQXxw7wMGeggEqsYAoGtoy2dmia2",
         "BASE_URL": "https://paper-api.alpaca.markets",
+        # ضعي هنا رابط التصدير المباشر لملف Google Sheets الخاص بـ bot_account2:
+        # https://docs.google.com/spreadsheets/d/SHEET_ID_HERE/export?format=csv
         "SHEET_CSV_URL": "https://script.google.com/macros/s/AKfycbyfzMSd8RfIB6Gj_ygFyaQ_MqKxuPbrwJqc6WlvKjrIjlckkhKAzZgZbUi--TIQoXwGnA/exec",
     },
 }
@@ -132,21 +134,29 @@ def _parse_csv_safely(source) -> pd.DataFrame:
 @st.cache_data(ttl=15)
 def load_sheet_csv(sheet_url: str) -> pd.DataFrame:
   url = sheet_url.strip()
-  if "script.google.com/macros/s/" in url:
-    resp = requests.get(url, timeout=15)
-    resp.raise_for_status()
-    text = resp.text.strip()
-    if not text:
-      return pd.DataFrame()
-    if text.startswith("[") or text.startswith("{"):
-      data = resp.json()
-      if isinstance(data, dict):
-        for key in ("data", "rows", "logs", "records"):
-          if key in data and isinstance(data[key], list):
-            return pd.DataFrame(data[key])
-      return pd.DataFrame(data)
-    return _parse_csv_safely(StringIO(text))
-  return _parse_csv_safely(url)
+  resp = requests.get(url, timeout=15)
+  resp.raise_for_status()
+  text = resp.text.strip()
+  if not text:
+    return pd.DataFrame()
+
+  lower_text = text.lower()
+  if lower_text.startswith("<!doctype html") or lower_text.startswith("<html"):
+    raise ValueError(
+        "الرابط يُرجع صفحة HTML وليس بيانات CSV. استخدمي رابط التصدير"
+        " المباشر للشيت بصيغة /export?format=csv وتأكدي من مشاركة الشيت للعامة"
+        " كعارض."
+    )
+
+  if text.startswith("[") or text.startswith("{"):
+    data = resp.json()
+    if isinstance(data, dict):
+      for key in ("data", "rows", "logs", "records"):
+        if key in data and isinstance(data[key], list):
+          return pd.DataFrame(data[key])
+    return pd.DataFrame(data)
+
+  return _parse_csv_safely(StringIO(text))
 
 
 def color_pnl(val):
