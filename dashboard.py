@@ -1,13 +1,15 @@
-import streamlit as st
-import pandas as pd
+from io import StringIO
 import alpaca_trade_api as tradeapi
+import pandas as pd
+import requests
+import streamlit as st
 
 # --- إعدادات الصفحة الأساسية ---
 st.set_page_config(
     page_title="Terminal | Enterprise Trading",
     page_icon="💰",
     layout="wide",
-    initial_sidebar_state="collapsed"
+    initial_sidebar_state="collapsed",
 )
 
 # --- تنسيق CSS النظيف والثابت بدون تضليل أو مشاكل في الجوال ---
@@ -84,182 +86,214 @@ ACCOUNTS = {
         "API_KEY": "PKA2T73ND3LDQJSRTIAORDFSBL",
         "SECRET_KEY": "6VojQLpXqfMG7Cf2GgK9qAcNc2csfAPjUbUThKvnW8sg",
         "BASE_URL": "https://paper-api.alpaca.markets",
-        "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1-cHemGWEhpangjIRDlle0QrS_hbmVpA3F2l2cIOJlug/export?format=csv"
+        "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1-cHemGWEhpangjIRDlle0QrS_hbmVpA3F2l2cIOJlug/export?format=csv",
     },
     "الحساب الثاني - bot2 ($2000)": {
         "API_KEY": "PKCJJRKJPXKHDYLFK7J4NGNIM3",
         "SECRET_KEY": "8jxaEjJ1stXi672RzquWHLvSToDKWQo2uDnddURSvdaB",
         "BASE_URL": "https://paper-api.alpaca.markets",
-        "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/19vWt12gBetvjr5lfo6JnJ-m4-IoXDQ7bWFP0VXUc4AA/export?format=csv"
+        "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/19vWt12gBetvjr5lfo6JnJ-m4-IoXDQ7bWFP0VXUc4AA/export?format=csv",
     },
     "الحساب الثاني - bot_account2 ($2000)": {
         "API_KEY": "PKONPSR4FHWZVN635KRBPCFVTR",
         "SECRET_KEY": "4eBi5T7oDnQfXd2ErQXxw7wMGeggEqsYAoGtoy2dmia2",
         "BASE_URL": "https://paper-api.alpaca.markets",
-        "SHEET_CSV_URL": "https://script.google.com/macros/s/AKfycbyfzMSd8RfIB6Gj_ygFyaQ_MqKxuPbrwJqc6WlvKjrIjlckkhKAzZgZbUi--TIQoXwGnA/exec"
-    }
+        "SHEET_CSV_URL": "https://script.google.com/macros/s/AKfycbyfzMSd8RfIB6Gj_ygFyaQ_MqKxuPbrwJqc6WlvKjrIjlckkhKAzZgZbUi--TIQoXwGnA/exec",
+    },
 }
 
+
 def get_alpaca_client(acc_config):
-    try:
-        return tradeapi.REST(
-            acc_config["API_KEY"],
-            acc_config["SECRET_KEY"],
-            acc_config["BASE_URL"],
-            api_version='v2'
-        )
-    except Exception:
-        return None
+  try:
+    return tradeapi.REST(
+        acc_config["API_KEY"],
+        acc_config["SECRET_KEY"],
+        acc_config["BASE_URL"],
+        api_version="v2",
+    )
+  except Exception:
+    return None
+
 
 @st.cache_data(ttl=15)
 def load_sheet_csv(sheet_url: str) -> pd.DataFrame:
-    return pd.read_csv(sheet_url)
+  url = sheet_url.strip()
+  if "script.google.com/macros/s/" in url:
+    resp = requests.get(url, timeout=15)
+    resp.raise_for_status()
+    text = resp.text.strip()
+    if not text:
+      return pd.DataFrame()
+    if text.startswith("[") or text.startswith("{"):
+      data = resp.json()
+      if isinstance(data, dict):
+        for key in ("data", "rows", "logs", "records"):
+          if key in data and isinstance(data[key], list):
+            return pd.DataFrame(data[key])
+      return pd.DataFrame(data)
+    return pd.read_csv(StringIO(text))
+  return pd.read_csv(url)
+
 
 def color_pnl(val):
-    if isinstance(val, (int, float)):
-        if val > 0:
-            return 'color: #10b981; font-weight: bold;'
-        elif val < 0:
-            return 'color: #ef4444; font-weight: bold;'
-    return 'color: #c9d1d9;'
+  if isinstance(val, (int, float)):
+    if val > 0:
+      return "color: #10b981; font-weight: bold;"
+    elif val < 0:
+      return "color: #ef4444; font-weight: bold;"
+  return "color: #c9d1d9;"
+
 
 def render_account_dashboard(account_name, acc_data):
-    api = get_alpaca_client(acc_data)
-    if api:
-        try:
-            account_info = api.get_account()
-            equity = float(account_info.equity)
-            cash = float(account_info.cash)
-            buying_power = float(account_info.buying_power)
-            
-            positions = api.list_positions()
-            
-            total_unrealized_pl = 0.0
-            if positions:
-                for p in positions:
-                    total_unrealized_pl += float(p.unrealized_pl)
+  api = get_alpaca_client(acc_data)
+  if api:
+    try:
+      account_info = api.get_account()
+      equity = float(account_info.equity)
+      cash = float(account_info.cash)
+      buying_power = float(account_info.buying_power)
 
-            col1, col2, col3, col4 = st.columns(4)
-            col1.metric("إجمالي المحفظة", f"${equity:,.2f}")
-            col2.metric("السيولة المتاحة", f"${cash:,.2f}")
-            col3.metric("القوة الشرائية", f"${buying_power:,.2f}")
-            
-            pl_color_prefix = "+" if total_unrealized_pl >= 0 else ""
-            col4.metric("مجموع الربح/الخسارة", f"{pl_color_prefix}${total_unrealized_pl:,.2f}")
-            
-            st.divider()
-            
-            st.subheader("📈 المراكز والصفقات النشطة")
-            if positions:
-                pos_list = []
-                for p in positions:
-                    qty = int(float(p.qty))
-                    entry_price = float(p.avg_entry_price)
-                    total_cost = qty * entry_price
-                    unrealized_pl = float(p.unrealized_pl)
-                    unrealized_plpc = float(p.unrealized_plpc) * 100
-                    
-                    pos_list.append({
-                        "الرمز": p.symbol,
-                        "الكمية": qty,
-                        "سعر الدخول": entry_price,
-                        "مجموع الشراء": total_cost,
-                        "السعر اللحظي": float(p.current_price),
-                        "الربح/الخسارة ($)": unrealized_pl,
-                        "الربح/الخسارة (%)": unrealized_plpc
-                    })
-                
-                df_pos = pd.DataFrame(pos_list)
-                styled_df = df_pos.style.map(
-                    color_pnl, subset=["الربح/الخسارة ($)", "الربح/الخسارة (%)"]
-                ).format({
-                    "سعر الدخول": "${:.2f}",
-                    "مجموع الشراء": "${:,.2f}",
-                    "السعر اللحظي": "${:.2f}",
-                    "الربح/الخسارة ($)": "${:+.2f}",
-                    "الربح/الخسارة (%)": "{:+.2f}%"
-                })
-                st.dataframe(styled_df, use_container_width=True)
-            else:
-                st.info("لا توجد مراكز مفتوحة حالياً لهذا الحساب.")
-                
-            st.divider()
-            
-            col_title, col_btn = st.columns([4, 1])
-            with col_title:
-                st.subheader("📑 سجل العمليات والتنفيذ (من Google Sheets)")
-            with col_btn:
-                if st.button("🔄 تحديث السجل", key=f"refresh_{account_name}"):
-                    load_sheet_csv.clear()
-                    st.rerun()
+      positions = api.list_positions()
 
-            sheet_url = acc_data["SHEET_CSV_URL"]
-            try:
-                df_logs = load_sheet_csv(sheet_url)
-                if not df_logs.empty:
-                    st.dataframe(df_logs.tail(20), use_container_width=True)
-                else:
-                    st.warning("ملف جوجل شيت فارغ حالياً.")
-            except Exception as e:
-                st.warning(f"تعذر قراءة بيانات جدول جوجل شيت. تأكدي من جعل الرابط متاحاً للعامة بصلاحية عارض.\nالسبب: {e}")
-                
-        except Exception as e:
-            st.error(f"حدث خطأ أثناء الاتصال: {e}")
-    else:
-        st.error("فشل الاتصال بمنصة التداول لهذا الحساب.")
+      total_unrealized_pl = 0.0
+      if positions:
+        for p in positions:
+          total_unrealized_pl += float(p.unrealized_pl)
+
+      col1, col2, col3, col4 = st.columns(4)
+      col1.metric("إجمالي المحفظة", f"${equity:,.2f}")
+      col2.metric("السيولة المتاحة", f"${cash:,.2f}")
+      col3.metric("القوة الشرائية", f"${buying_power:,.2f}")
+
+      pl_color_prefix = "+" if total_unrealized_pl >= 0 else ""
+      col4.metric(
+          "مجموع الربح/الخسارة", f"{pl_color_prefix}${total_unrealized_pl:,.2f}"
+      )
+
+      st.divider()
+
+      st.subheader("📈 المراكز والصفقات النشطة")
+      if positions:
+        pos_list = []
+        for p in positions:
+          qty = int(float(p.qty))
+          entry_price = float(p.avg_entry_price)
+          total_cost = qty * entry_price
+          unrealized_pl = float(p.unrealized_pl)
+          unrealized_plpc = float(p.unrealized_plpc) * 100
+
+          pos_list.append({
+              "الرمز": p.symbol,
+              "الكمية": qty,
+              "سعر الدخول": entry_price,
+              "مجموع الشراء": total_cost,
+              "السعر اللحظي": float(p.current_price),
+              "الربح/الخسارة ($)": unrealized_pl,
+              "الربح/الخسارة (%)": unrealized_plpc,
+          })
+
+        df_pos = pd.DataFrame(pos_list)
+        styled_df = df_pos.style.map(
+            color_pnl, subset=["الربح/الخسارة ($)", "الربح/الخسارة (%)"]
+        ).format({
+            "سعر الدخول": "${:.2f}",
+            "مجموع الشراء": "${:,.2f}",
+            "السعر اللحظي": "${:.2f}",
+            "الربح/الخسارة ($)": "${:+.2f}",
+            "الربح/الخسارة (%)": "{:+.2f}%",
+        })
+        st.dataframe(styled_df, use_container_width=True)
+      else:
+        st.info("لا توجد مراكز مفتوحة حالياً لهذا الحساب.")
+
+      st.divider()
+
+      col_title, col_btn = st.columns([4, 1])
+      with col_title:
+        st.subheader("📑 سجل العمليات والتنفيذ (من Google Sheets)")
+      with col_btn:
+        if st.button("🔄 تحديث السجل", key=f"refresh_{account_name}"):
+          load_sheet_csv.clear()
+          st.rerun()
+
+      sheet_url = acc_data["SHEET_CSV_URL"]
+      try:
+        df_logs = load_sheet_csv(sheet_url)
+        if not df_logs.empty:
+          st.dataframe(df_logs.tail(20), use_container_width=True)
+        else:
+          st.warning("ملف جوجل شيت فارغ حالياً.")
+      except Exception as e:
+        st.warning(
+            "تعذر قراءة بيانات جدول جوجل شيت. تأكدي من جعل الرابط متاحاً"
+            f" للعامة بصلاحية عارض.\nالسبب: {e}"
+        )
+
+    except Exception as e:
+      st.error(f"حدث خطأ أثناء الاتصال: {e}")
+  else:
+    st.error("فشل الاتصال بمنصة التداول لهذا الحساب.")
+
 
 # --- التبويبات العلويّة ---
 tabs = st.tabs([
     "🏛️ النظرة الشاملة",
     "💵 الحساب الأول ($1000)",
     "💶 الحساب الثاني - bot2 ($2000)",
-    "💷 الحساب الثاني - bot_account2 ($2000)"
+    "💷 الحساب الثاني - bot_account2 ($2000)",
 ])
 
 with tabs[0]:
-    st.header("🏛️ الملخص المالي الموحد")
-    total_combined_equity = 0.0
-    total_combined_pl = 0.0
-    summary_data = []
-    
-    for name, config in ACCOUNTS.items():
-        api = get_alpaca_client(config)
-        eq, cash, pos_count, acc_pl = 0.0, 0.0, 0, 0.0
-        if api:
-            try:
-                acc = api.get_account()
-                eq = float(acc.equity)
-                cash = float(acc.cash)
-                positions = api.list_positions()
-                pos_count = len(positions)
-                for p in positions:
-                    acc_pl += float(p.unrealized_pl)
-                total_combined_equity += eq
-                total_combined_pl += acc_pl
-            except Exception:
-                pass
-        summary_data.append({
-            "اسم الحساب": name,
-            "إجمالي المحفظة": f"${eq:,.2f}",
-            "السيولة": f"${cash:,.2f}",
-            "مجموع الربح/الخسارة": f"${acc_pl:+,.2f}",
-            "الصفقات المفتوحة": pos_count
-        })
-    
-    col_s1, col_s2 = st.columns(2)
-    col_s1.metric("إجمالي المحافظ المدارة", f"${total_combined_equity:,.2f}")
-    col_s2.metric("إجمالي الأرباح/الخسائر الموحدة", f"${total_combined_pl:+,.2f}")
-    
-    st.divider()
-    
-    df_summary = pd.DataFrame(summary_data)
-    st.dataframe(df_summary, use_container_width=True)
+  st.header("🏛️ الملخص المالي الموحد")
+  total_combined_equity = 0.0
+  total_combined_pl = 0.0
+  summary_data = []
+
+  for name, config in ACCOUNTS.items():
+    api = get_alpaca_client(config)
+    eq, cash, pos_count, acc_pl = 0.0, 0.0, 0, 0.0
+    if api:
+      try:
+        acc = api.get_account()
+        eq = float(acc.equity)
+        cash = float(acc.cash)
+        positions = api.list_positions()
+        pos_count = len(positions)
+        for p in positions:
+          acc_pl += float(p.unrealized_pl)
+        total_combined_equity += eq
+        total_combined_pl += acc_pl
+      except Exception:
+        pass
+    summary_data.append({
+        "اسم الحساب": name,
+        "إجمالي المحفظة": f"${eq:,.2f}",
+        "السيولة": f"${cash:,.2f}",
+        "مجموع الربح/الخسارة": f"${acc_pl:+,.2f}",
+        "الصفقات المفتوحة": pos_count,
+    })
+
+  col_s1, col_s2 = st.columns(2)
+  col_s1.metric("إجمالي المحافظ المدارة", f"${total_combined_equity:,.2f}")
+  col_s2.metric("إجمالي الأرباح/الخسائر الموحدة", f"${total_combined_pl:+,.2f}")
+
+  st.divider()
+
+  df_summary = pd.DataFrame(summary_data)
+  st.dataframe(df_summary, use_container_width=True)
 
 with tabs[1]:
-    render_account_dashboard("الحساب الأول ($1000)", ACCOUNTS["الحساب الأول ($1000)"])
+  render_account_dashboard(
+      "الحساب الأول ($1000)", ACCOUNTS["الحساب الأول ($1000)"]
+  )
 
 with tabs[2]:
-    render_account_dashboard("الحساب الثاني - bot2 ($2000)", ACCOUNTS["الحساب الثاني - bot2 ($2000)"])
+  render_account_dashboard(
+      "الحساب الثاني - bot2 ($2000)", ACCOUNTS["الحساب الثاني - bot2 ($2000)"]
+  )
 
 with tabs[3]:
-    render_account_dashboard("الحساب الثاني - bot_account2 ($2000)", ACCOUNTS["الحساب الثاني - bot_account2 ($2000)"])
+  render_account_dashboard(
+      "الحساب الثاني - bot_account2 ($2000)",
+      ACCOUNTS["الحساب الثاني - bot_account2 ($2000)"],
+  )
