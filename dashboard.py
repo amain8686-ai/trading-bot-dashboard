@@ -96,7 +96,7 @@ ACCOUNTS = {
         "API_KEY": "PKONPSR4FHWZVN635KRBPCFVTR",
         "SECRET_KEY": "4eBi5T7oDnQfXd2ErQXxw7wMGeggEqsYAoGtoy2dmia2",
         "BASE_URL": "https://paper-api.alpaca.markets",
-        "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/AKfycbyfzMSd8RfIB6Gj_ygFyaQ_MqKxuPbrwJqc6WlvKjrIjlckkhKAzZgZbUi--TIQoXwGnA/export?format=csv"
+        "SHEET_CSV_URL": "https://script.google.com/macros/s/AKfycbyfzMSd8RfIB6Gj_ygFyaQ_MqKxuPbrwJqc6WlvKjrIjlckkhKAzZgZbUi--TIQoXwGnA/exec"
     }
 }
 
