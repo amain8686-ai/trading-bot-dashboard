@@ -98,9 +98,7 @@ ACCOUNTS = {
         "API_KEY": "PKONPSR4FHWZVN635KRBPCFVTR",
         "SECRET_KEY": "4eBi5T7oDnQfXd2ErQXxw7wMGeggEqsYAoGtoy2dmia2",
         "BASE_URL": "https://paper-api.alpaca.markets",
-        # ضعي هنا رابط التصدير المباشر لملف Google Sheets الخاص بـ bot_account2:
-        # https://docs.google.com/spreadsheets/d/SHEET_ID_HERE/export?format=csv
-        "SHEET_CSV_URL": "https://script.google.com/macros/s/AKfycbyfzMSd8RfIB6Gj_ygFyaQ_MqKxuPbrwJqc6WlvKjrIjlckkhKAzZgZbUi--TIQoXwGnA/exec",
+         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1Snj3Y-NDVf7quCEgTRelQ3LBmBR5J1hqwgd0RVe7UgM/export?format=csv",
     },
 }
 
