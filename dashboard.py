@@ -1,7 +1,6 @@
 import streamlit as st
 import pandas as pd
 import alpaca_trade_api as tradeapi
-import time
 
 # --- إعدادات الصفحة الأساسية ---
 st.set_page_config(
@@ -14,7 +13,6 @@ st.set_page_config(
 # --- تنسيق CSS النظيف والثابت بدون تضليل أو مشاكل في الجوال ---
 st.markdown("""
     <style>
-    /* خلفية التطبيق العامة والهيدر */
     .stApp, header[data-testid="stHeader"], [data-testid="stToolbar"] {
         background-color: #0d1117 !important;
     }
@@ -23,12 +21,10 @@ st.markdown("""
         background: transparent !important;
     }
 
-    /* ألوان العناوين والنصوص الأساسية بدقة وبدون تضليل عناصر */
     h1, h2, h3, h4, span, label, p {
         color: #f0f6fc !important;
     }
 
-    /* تنسيق التبويبات العلويّة المتجاوبة مع الجوال */
     .stTabs [data-baseweb="tab-list"] {
         gap: 8px;
         justify-content: center;
@@ -56,7 +52,6 @@ st.markdown("""
         border: 1px solid #991b1b !important;
     }
 
-    /* بطاقات الأداء المالي */
     [data-testid="stMetricValue"] {
         font-size: 26px !important;
         font-weight: 800 !important;
@@ -68,7 +63,6 @@ st.markdown("""
         font-weight: 600 !important;
     }
 
-    /* تنسيق الجداول بشكل نظيف وداكن متوافق مع الجوال */
     [data-testid="stDataFrame"], [data-testid="stTable"] {
         background-color: #161b22 !important;
         border: 1px solid #30363d !important;
@@ -90,7 +84,7 @@ ACCOUNTS = {
         "API_KEY": "PKA2T73ND3LDQJSRTIAORDFSBL",
         "SECRET_KEY": "6VojQLpXqfMG7Cf2GgK9qAcNc2csfAPjUbUThKvnW8sg",
         "BASE_URL": "https://paper-api.alpaca.markets",
-        "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1-cHemGWEhpangjIRDlle0QrS_hbmVpA3F2l2cIOJlug/edit?usp=sharing"
+        "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1-cHemGWEhpangjIRDlle0QrS_hbmVpA3F2l2cIOJlug/export?format=csv"
     },
     "الحساب الثاني - bot2 ($2000)": {
         "API_KEY": "PKCJJRKJPXKHDYLFK7J4NGNIM3",
@@ -116,6 +110,10 @@ def get_alpaca_client(acc_config):
         )
     except Exception:
         return None
+
+@st.cache_data(ttl=15)
+def load_sheet_csv(sheet_url: str) -> pd.DataFrame:
+    return pd.read_csv(sheet_url)
 
 def color_pnl(val):
     if isinstance(val, (int, float)):
@@ -187,16 +185,23 @@ def render_account_dashboard(account_name, acc_data):
                 
             st.divider()
             
-            st.subheader("📑 سجل العمليات والتنفيذ (من Google Sheets)")
+            col_title, col_btn = st.columns([4, 1])
+            with col_title:
+                st.subheader("📑 سجل العمليات والتنفيذ (من Google Sheets)")
+            with col_btn:
+                if st.button("🔄 تحديث السجل", key=f"refresh_{account_name}"):
+                    load_sheet_csv.clear()
+                    st.rerun()
+
             sheet_url = acc_data["SHEET_CSV_URL"]
             try:
-                df_logs = pd.read_csv(sheet_url)
+                df_logs = load_sheet_csv(sheet_url)
                 if not df_logs.empty:
                     st.dataframe(df_logs.tail(20), use_container_width=True)
                 else:
                     st.warning("ملف جوجل شيت فارغ حالياً.")
             except Exception as e:
-                st.warning("تعذر قراءة بيانات جدول جوجل شيت. تأكدي من جعل الرابط متاحاً للعامة بصلاحية عارض.")
+                st.warning(f"تعذر قراءة بيانات جدول جوجل شيت. تأكدي من جعل الرابط متاحاً للعامة بصلاحية عارض.\nالسبب: {e}")
                 
         except Exception as e:
             st.error(f"حدث خطأ أثناء الاتصال: {e}")
@@ -211,7 +216,6 @@ tabs = st.tabs([
     "💷 الحساب الثاني - bot_account2 ($2000)"
 ])
 
-# 1️⃣ الملخص الشامل
 with tabs[0]:
     st.header("🏛️ الملخص المالي الموحد")
     total_combined_equity = 0.0
@@ -232,7 +236,7 @@ with tabs[0]:
                     acc_pl += float(p.unrealized_pl)
                 total_combined_equity += eq
                 total_combined_pl += acc_pl
-            except:
+            except Exception:
                 pass
         summary_data.append({
             "اسم الحساب": name,
@@ -251,18 +255,11 @@ with tabs[0]:
     df_summary = pd.DataFrame(summary_data)
     st.dataframe(df_summary, use_container_width=True)
 
-# 2️⃣ الحساب الأول
 with tabs[1]:
     render_account_dashboard("الحساب الأول ($1000)", ACCOUNTS["الحساب الأول ($1000)"])
 
-# 3️⃣ الحساب الثاني bot2
 with tabs[2]:
     render_account_dashboard("الحساب الثاني - bot2 ($2000)", ACCOUNTS["الحساب الثاني - bot2 ($2000)"])
 
-# 4️⃣ الحساب الثاني bot_account2
 with tabs[3]:
     render_account_dashboard("الحساب الثاني - bot_account2 ($2000)", ACCOUNTS["الحساب الثاني - bot_account2 ($2000)"])
-
-# --- التحديث اللحظي كل 10 ثوانٍ ---
-time.sleep(10)
-st.rerun()
