@@ -83,20 +83,20 @@ st.caption("مركز التحكم والرقابة اللحظية على بوت�
 # --- تعريف بيانات الحسابات ومفاتيح الربط وجداول السجلات السحابية ---
 ACCOUNTS = {
     "الحساب الأول ($1000)": {
-        "API_KEY": "PKA2T73ND3LDQJSRTIAORDFSBL",
-        "SECRET_KEY": "6VojQLpXqfMG7Cf2GgK9qAcNc2csfAPjUbUThKvnW8sg",
+        "API_KEY": "PKPCP33U36WQ6SNTK23TIW636S",
+        "SECRET_KEY": "Ehagwb8AVUp6K9KHScsPJYVXH6v1pWG4ZV5ZJVgv5C9G",
         "BASE_URL": "https://paper-api.alpaca.markets",
         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1-cHemGWEhpangjIRDlle0QrS_hbmVpA3F2l2cIOJlug/export?format=csv",
     },
     "الحساب الثاني - bot2 ($2000)": {
-        "API_KEY": "PKCJJRKJPXKHDYLFK7J4NGNIM3",
-        "SECRET_KEY": "8jxaEjJ1stXi672RzquWHLvSToDKWQo2uDnddURSvdaB",
+        "API_KEY": "PKB563U5J3PQY7T433BGXVDACP",
+        "SECRET_KEY": "C7sDQ9pTuqV2gz24Q1zQ2XMbc42Nyn1892dbNWdDJbyf",
         "BASE_URL": "https://paper-api.alpaca.markets",
         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/19vWt12gBetvjr5lfo6JnJ-m4-IoXDQ7bWFP0VXUc4AA/export?format=csv",
     },
     "الحساب الثاني - bot_account2 ($2000)": {
-        "API_KEY": "PKONPSR4FHWZVN635KRBPCFVTR",
-        "SECRET_KEY": "4eBi5T7oDnQfXd2ErQXxw7wMGeggEqsYAoGtoy2dmia2",
+        "API_KEY": "PKYIGAK26DYKG2EARPA5O4ELDK",
+        "SECRET_KEY": "F2Kc85bgtoZHyFi9mGZDeMP9FaYWcjbrTny8EUrSjuKU",
         "BASE_URL": "https://paper-api.alpaca.markets",
         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1Snj3Y-NDVf7quCEgTRelQ3LBmBR5J1hqwgd0RVe7UgM/export?format=csv",
     },
