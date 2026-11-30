@@ -1,4 +1,5 @@
 from io import StringIO
+import time
 import alpaca_trade_api as tradeapi
 import pandas as pd
 import requests
@@ -77,8 +78,12 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-st.title("💰 منصة إدارة المحافظ الآلية")
-st.caption("مركز التحكم والرقابة اللحظية على بوتات التداول")
+col_head1, col_head2 = st.columns([3, 1])
+with col_head1:
+  st.title("💰 منصة إدارة المحافظ الآلية")
+  st.caption("مركز التحكم والرقابة اللحظية على بوتات التداول")
+with col_head2:
+  auto_refresh = st.toggle("⏱️ تحديث تلقائي (10 ثوانٍ)", value=True)
 
 # --- تعريف بيانات الحسابات ومفاتيح الربط وجداول السجلات السحابية ---
 ACCOUNTS = {
@@ -129,7 +134,7 @@ def _parse_csv_safely(source) -> pd.DataFrame:
     )
 
 
-@st.cache_data(ttl=15)
+@st.cache_data(ttl=10)
 def load_sheet_csv(sheet_url: str) -> pd.DataFrame:
   url = sheet_url.strip()
   resp = requests.get(url, timeout=15)
@@ -319,3 +324,8 @@ with tabs[3]:
       "الحساب الثاني - bot_account2 ($2000)",
       ACCOUNTS["الحساب الثاني - bot_account2 ($2000)"],
   )
+
+# --- التحديث اللحظي كل 10 ثوانٍ ---
+if auto_refresh:
+  time.sleep(10)
+  st.rerun()
