@@ -94,14 +94,14 @@ ACCOUNTS = {
         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1-cHemGWEhpangjIRDlle0QrS_hbmVpA3F2l2cIOJlug/export?format=csv",
     },
     "الحساب الثاني - bot2 ($2000)": {
-        "API_KEY": "PKB563U5J3PQY7T433BGXVDACP",
-        "SECRET_KEY": "C7sDQ9pTuqV2gz24Q1zQ2XMbc42Nyn1892dbNWdDJbyf",
+        "API_KEY": "PKY4566EQWZUNFE5K7ZAQ3R6NQ",
+        "SECRET_KEY": "BvaiiqyZ7R5iaGZ3yPpMBPXth7DFBz7YFAniyhWMcDE",
         "BASE_URL": "https://paper-api.alpaca.markets",
         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/19vWt12gBetvjr5lfo6JnJ-m4-IoXDQ7bWFP0VXUc4AA/export?format=csv",
     },
     "الحساب الثاني - bot_account2 ($2000)": {
-        "API_KEY": "PKYIGAK26DYKG2EARPA5O4ELDK",
-        "SECRET_KEY": "F2Kc85bgtoZHyFi9mGZDeMP9FaYWcjbrTny8EUrSjuKU",
+        "API_KEY": "PK42P6THOERPNIZDLRJIXXYCTH",
+        "SECRET_KEY": "Drjfa5eVykQ19f9gezR2Xcrjdrcgi63DAnfS6awPvg4a",
         "BASE_URL": "https://paper-api.alpaca.markets",
         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1Snj3Y-NDVf7quCEgTRelQ3LBmBR5J1hqwgd0RVe7UgM/export?format=csv",
     },
