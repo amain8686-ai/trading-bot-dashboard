@@ -100,8 +100,8 @@ ACCOUNTS = {
         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/19vWt12gBetvjr5lfo6JnJ-m4-IoXDQ7bWFP0VXUc4AA/export?format=csv",
     },
     "الحساب الثاني - bot_account2 ($2000)": {
-        "API_KEY": "PKFY4FRSKV4HEZ25SMR562VDM3",
-        "SECRET_KEY": "4TJSpkGZGvvFKhJs9R274Tx15SQd6L6d8zvz7d9wCo4F",
+        "API_KEY": "PKEBR4G3VONH7WPXEKB3RFLO7E",
+        "SECRET_KEY": "478r9NTAfXoQBLbkUbAQbcMLWopo3k6HnGj4R4bXWF9M",
         "BASE_URL": "https://paper-api.alpaca.markets",
         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1Snj3Y-NDVf7quCEgTRelQ3LBmBR5J1hqwgd0RVe7UgM/export?format=csv",
     },
