@@ -88,8 +88,8 @@ with col_head2:
 # --- تعريف بيانات الحسابات ومفاتيح الربط وجداول السجلات السحابية ---
 ACCOUNTS = {
     "الحساب الأول ($1000)": {
-        "API_KEY": "PK33PEQ3AKH6RDDAKMIXBDOCG5",
-        "SECRET_KEY": "EcKqRnqzBZDdaTcm8f6NzvVDQ8mgmPqFVRGgozgaXYbT",
+        "API_KEY": "PKUI5J3RDP7BR7PZQ5NKXLHHVC",
+        "SECRET_KEY": "FrQYFUGEp7dYzFsu933XcUkPNiHXadrjhM7iUoz4b6rn",
         "BASE_URL": "https://paper-api.alpaca.markets",
         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1-cHemGWEhpangjIRDlle0QrS_hbmVpA3F2l2cIOJlug/export?format=csv",
     },
