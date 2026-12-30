@@ -151,7 +151,7 @@ def load_sheet_csv(sheet_url: str) -> pd.DataFrame:
   if lower_text.startswith("<!doctype html") or lower_text.startswith("<html"):
     raise ValueError(
         "الرابط يُرجع صفحة HTML وليس بيانات CSV. تأكدي من مشاركة ملف Google"
-        " Sheets للعامة بصلاحية عارض (Anyone with the link - Viewer)."
+        " Sheets للعامة بصلاحية عارض."
     )
 
   if text.startswith("[") or text.startswith("{"):
@@ -174,6 +174,29 @@ def color_pnl(val):
   return "color: #c9d1d9;"
 
 
+def render_sheet_section(account_name: str, sheet_url: str):
+  st.divider()
+  col_title, col_btn = st.columns([4, 1])
+  with col_title:
+    st.subheader("📑 سجل العمليات والتنفيذ (من Google Sheets)")
+  with col_btn:
+    if st.button("🔄 تحديث السجل", key=f"refresh_{account_name}"):
+      load_sheet_csv.clear()
+      st.rerun()
+
+  try:
+    df_logs = load_sheet_csv(sheet_url)
+    if not df_logs.empty:
+      st.caption(
+          f"إجمالي السجلات المتاحة: {len(df_logs)} — عرض آخر 20 عملية"
+      )
+      st.dataframe(df_logs.tail(20), use_container_width=True)
+    else:
+      st.warning("ملف جوجل شيت فارغ حالياً.")
+  except Exception as e:
+    st.warning(f"تعذر قراءة بيانات جدول جوجل شيت.\nالسبب: {e}")
+
+
 def render_account_dashboard(account_name, acc_data):
   api = get_alpaca_client(acc_data)
   if api:
@@ -184,11 +207,7 @@ def render_account_dashboard(account_name, acc_data):
       buying_power = float(account_info.buying_power)
 
       positions = api.list_positions()
-
-      total_unrealized_pl = 0.0
-      if positions:
-        for p in positions:
-          total_unrealized_pl += float(p.unrealized_pl)
+      total_unrealized_pl = sum(float(p.unrealized_pl) for p in positions) if positions else 0.0
 
       col1, col2, col3, col4 = st.columns(4)
       col1.metric("إجمالي المحفظة", f"${equity:,.2f}")
@@ -201,7 +220,6 @@ def render_account_dashboard(account_name, acc_data):
       )
 
       st.divider()
-
       st.subheader("📈 المراكز والصفقات النشطة")
       if positions:
         pos_list = []
@@ -235,38 +253,15 @@ def render_account_dashboard(account_name, acc_data):
         st.dataframe(styled_df, use_container_width=True)
       else:
         st.info("لا توجد مراكز مفتوحة حالياً لهذا الحساب.")
-
-      st.divider()
-
-      col_title, col_btn = st.columns([4, 1])
-      with col_title:
-        st.subheader("📑 سجل العمليات والتنفيذ (من Google Sheets)")
-      with col_btn:
-        if st.button("🔄 تحديث السجل", key=f"refresh_{account_name}"):
-          load_sheet_csv.clear()
-          st.rerun()
-
-      sheet_url = acc_data["SHEET_CSV_URL"]
-      try:
-        df_logs = load_sheet_csv(sheet_url)
-        if not df_logs.empty:
-          st.caption(f"إجمالي السجلات المتاحة: {len(df_logs)} — عرض آخر 20 عملية")
-          st.dataframe(df_logs.tail(20), use_container_width=True)
-        else:
-          st.warning("ملف جوجل شيت فارغ حالياً.")
-      except Exception as e:
-        st.warning(
-            "تعذر قراءة بيانات جدول جوجل شيت. تأكدي من جعل الرابط متاحاً"
-            f" للعامة بصلاحية عارض.\nالسبب: {e}"
-        )
-
     except Exception as e:
-      st.error(f"حدث خطأ أثناء الاتصال: {e}")
+      st.error(f"حدث خطأ أثناء الاتصال بـ Alpaca: {e}")
   else:
     st.error("فشل الاتصال بمنصة التداول لهذا الحساب.")
 
+  # عرض قسم Google Sheets بشكل مستقل حتى لا يتأثر بأخطاء Alpaca
+  render_sheet_section(account_name, acc_data["SHEET_CSV_URL"])
 
-# --- التبويبات العلويّة ---
+
 tabs = st.tabs([
     "🏛️ النظرة الشاملة",
     "💵 الحساب الأول ($1000)",
@@ -290,8 +285,7 @@ with tabs[0]:
         cash = float(acc.cash)
         positions = api.list_positions()
         pos_count = len(positions)
-        for p in positions:
-          acc_pl += float(p.unrealized_pl)
+        acc_pl = sum(float(p.unrealized_pl) for p in positions) if positions else 0.0
         total_combined_equity += eq
         total_combined_pl += acc_pl
       except Exception:
@@ -309,9 +303,7 @@ with tabs[0]:
   col_s2.metric("إجمالي الأرباح/الخسائر الموحدة", f"${total_combined_pl:+,.2f}")
 
   st.divider()
-
-  df_summary = pd.DataFrame(summary_data)
-  st.dataframe(df_summary, use_container_width=True)
+  st.dataframe(pd.DataFrame(summary_data), use_container_width=True)
 
 with tabs[1]:
   render_account_dashboard(
@@ -329,7 +321,6 @@ with tabs[3]:
       ACCOUNTS["الحساب الثاني - bot_account2 ($2000)"],
   )
 
-# --- التحديث اللحظي كل 10 ثوانٍ ---
 if auto_refresh:
   time.sleep(10)
   st.rerun()
