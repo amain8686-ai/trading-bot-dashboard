@@ -108,13 +108,17 @@ ACCOUNTS = {
 }
 
 
+@st.cache_resource
+def get_alpaca_client_cached(api_key: str, secret_key: str, base_url: str):
+  return tradeapi.REST(api_key, secret_key, base_url, api_version="v2")
+
+
 def get_alpaca_client(acc_config):
   try:
-    return tradeapi.REST(
+    return get_alpaca_client_cached(
         acc_config["API_KEY"],
         acc_config["SECRET_KEY"],
         acc_config["BASE_URL"],
-        api_version="v2",
     )
   except Exception:
     return None
@@ -146,9 +150,8 @@ def load_sheet_csv(sheet_url: str) -> pd.DataFrame:
   lower_text = text.lower()
   if lower_text.startswith("<!doctype html") or lower_text.startswith("<html"):
     raise ValueError(
-        "الرابط يُرجع صفحة HTML وليس بيانات CSV. استخدمي رابط التصدير"
-        " المباشر للشيت بصيغة /export?format=csv وتأكدي من مشاركة الشيت للعامة"
-        " كعارض."
+        "الرابط يُرجع صفحة HTML وليس بيانات CSV. تأكدي من مشاركة ملف Google"
+        " Sheets للعامة بصلاحية عارض (Anyone with the link - Viewer)."
     )
 
   if text.startswith("[") or text.startswith("{"):
@@ -247,6 +250,7 @@ def render_account_dashboard(account_name, acc_data):
       try:
         df_logs = load_sheet_csv(sheet_url)
         if not df_logs.empty:
+          st.caption(f"إجمالي السجلات المتاحة: {len(df_logs)} — عرض آخر 20 عملية")
           st.dataframe(df_logs.tail(20), use_container_width=True)
         else:
           st.warning("ملف جوجل شيت فارغ حالياً.")
