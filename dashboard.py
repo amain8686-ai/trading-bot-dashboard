@@ -112,20 +112,26 @@ ACCOUNTS = {
         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1Snj3Y-NDVf7quCEgTRelQ3LBmBR5J1hqwgd0RVe7UgM/export?format=csv",
         "WEBHOOK_URL": "",
     },
-        "الحساب الثاني - bot22 ($1000)": {
+    "الحساب الثاني - bot22 ($1000)": {
         "API_KEY": "PKTZJVALDFGKCH5XDJL2HUFSVI",
         "SECRET_KEY": "EWZCVnAoXTYuWqsozzTCuMqHbJHGBykGpZZ8vpzhkBgr",
         "BASE_URL": "https://paper-api.alpaca.markets",
+        "SHEET_CSV_URL": "",
+        "WEBHOOK_URL": "",
     },
-        "الحساب الثاني - bot23 ($2000)": {
+    "الحساب الثاني - bot23 ($2000)": {
         "API_KEY": "PKHYXVSLBBAERI36NKOLIYFMSF",
         "SECRET_KEY": "7zFRnzkXdfQwzxmjMTJpBZY8iPuL3GNwJgDRmQUWr1D2",
         "BASE_URL": "https://paper-api.alpaca.markets",
+        "SHEET_CSV_URL": "",
+        "WEBHOOK_URL": "",
     },
-        "الحساب الثاني - bot24 ($2000)": {
+    "الحساب الثاني - bot24 ($2000)": {
         "API_KEY": "PKBXYOEOPKWAGHQ7XPV3DPQTN7",
         "SECRET_KEY": "9LykXzdHmGQ4wzrvoVpoqxboatXfnpuXymLgLQyzvUrM",
         "BASE_URL": "https://paper-api.alpaca.markets",
+        "SHEET_CSV_URL": "",
+        "WEBHOOK_URL": "",
     },
 }
 
@@ -394,9 +400,8 @@ def color_pnl(val):
 def render_sheet_section(
     account_name: str, acc_data: dict, live_prices: dict = None
 ):
-  sheet_url = acc_data["SHEET_CSV_URL"]
-  webhook_url = acc_data.get("WEBHOOK_URL", "").strip()
-  edit_url = extract_sheet_edit_url(sheet_url)
+  sheet_url = (acc_data.get("SHEET_CSV_URL") or "").strip()
+  webhook_url = (acc_data.get("WEBHOOK_URL") or "").strip()
 
   st.divider()
   col_title, col_btn = st.columns([4, 1])
@@ -407,6 +412,14 @@ def render_sheet_section(
       load_sheet_csv.clear()
       fetch_live_price_for_symbol.clear()
       st.rerun()
+
+  if not sheet_url:
+    st.info(
+        "لم يتم ربط رابط Google Sheets (`SHEET_CSV_URL`) لهذا الحساب بعد."
+    )
+    return
+
+  edit_url = extract_sheet_edit_url(sheet_url)
 
   try:
     df_logs = load_sheet_csv(sheet_url)
@@ -524,12 +537,9 @@ def render_account_dashboard(account_name, acc_data):
   render_sheet_section(account_name, acc_data, live_prices=live_prices)
 
 
-tabs = st.tabs([
-    "🏛️ النظرة الشاملة",
-    "💵 الحساب الأول ($1000)",
-    "💶 الحساب الثاني - bot2 ($2000)",
-    "💷 الحساب الثاني - bot_account2 ($2000)",
-])
+account_names = list(ACCOUNTS.keys())
+tab_labels = ["🏛️ النظرة الشاملة"] + [f"💼 {name}" for name in account_names]
+tabs = st.tabs(tab_labels)
 
 with tabs[0]:
   st.header("🏛️ الملخص المالي الموحد")
@@ -569,21 +579,9 @@ with tabs[0]:
   st.divider()
   st.dataframe(pd.DataFrame(summary_data), use_container_width=True)
 
-with tabs[1]:
-  render_account_dashboard(
-      "الحساب الأول ($1000)", ACCOUNTS["الحساب الأول ($1000)"]
-  )
-
-with tabs[2]:
-  render_account_dashboard(
-      "الحساب الثاني - bot2 ($2000)", ACCOUNTS["الحساب الثاني - bot2 ($2000)"]
-  )
-
-with tabs[3]:
-  render_account_dashboard(
-      "الحساب الثاني - bot_account2 ($2000)",
-      ACCOUNTS["الحساب الثاني - bot_account2 ($2000)"],
-  )
+for idx, name in enumerate(account_names, start=1):
+  with tabs[idx]:
+    render_account_dashboard(name, ACCOUNTS[name])
 
 if auto_refresh:
   time.sleep(10)
