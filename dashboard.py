@@ -138,18 +138,60 @@ def get_alpaca_client(acc_config):
     return None
 
 
+def _is_header_like_row(values) -> bool:
+  known_headers = {
+      "trade_id",
+      "timestamp",
+      "entry_timestamp",
+      "symbol",
+      "exchange",
+      "action",
+      "side",
+      "qty",
+      "entry_price",
+      "exit_price",
+      "gross_pnl_usd",
+      "fees_usd",
+      "net_pnl_usd",
+      "pnl_pct",
+      "win_loss",
+      "details",
+  }
+  cleaned = {str(v).strip().lower() for v in values if str(v).strip()}
+  return len(cleaned.intersection(known_headers)) >= 2
+
+
 def _parse_csv_safely(source) -> pd.DataFrame:
   try:
-    return pd.read_csv(source, on_bad_lines="skip")
+    df = pd.read_csv(source, on_bad_lines="skip")
   except Exception:
     if hasattr(source, "seek"):
       source.seek(0)
-    return pd.read_csv(
+    df = pd.read_csv(
         source,
         sep=None,
         engine="python",
         on_bad_lines="skip",
     )
+
+  # إذا كان الشيت يحتوي على صف واحد فقط ولم يكن صف عناوين معروفاً، يُعاد قراءته بدون header
+  if df.empty and len(df.columns) > 0:
+    if not _is_header_like_row(df.columns):
+      if hasattr(source, "seek"):
+        source.seek(0)
+      try:
+        raw_df = pd.read_csv(source, header=None, on_bad_lines="skip")
+      except Exception:
+        if hasattr(source, "seek"):
+          source.seek(0)
+        raw_df = pd.read_csv(
+            source, header=None, sep=None, engine="python", on_bad_lines="skip"
+        )
+      if not raw_df.empty:
+        raw_df.columns = [f"العمود {i + 1}" for i in range(len(raw_df.columns))]
+        return raw_df
+
+  return df
 
 
 def fetch_sheet_raw_and_df(sheet_url: str):
