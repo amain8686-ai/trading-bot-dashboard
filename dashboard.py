@@ -174,7 +174,6 @@ def _parse_csv_safely(source) -> pd.DataFrame:
         on_bad_lines="skip",
     )
 
-  # إذا كان الشيت يحتوي على صف واحد فقط ولم يكن صف عناوين معروفاً، يُعاد قراءته بدون header
   if df.empty and len(df.columns) > 0:
     if not _is_header_like_row(df.columns):
       if hasattr(source, "seek"):
@@ -230,6 +229,113 @@ def load_sheet_csv(sheet_url: str) -> pd.DataFrame:
   return df
 
 
+def _to_float_clean(val):
+  if val is None or (isinstance(val, float) and pd.isna(val)):
+    return None
+  s = str(val).strip().replace("$", "").replace("%", "").replace("+", "")
+  if not s:
+    return None
+  # دعم الفاصلة العشرية مثل 127,94
+  if "," in s and "." not in s:
+    s = s.replace(",", ".")
+  else:
+    s = s.replace(",", "")
+  try:
+    return float(s)
+  except Exception:
+    return None
+
+
+def format_logs_custom_columns(
+    df_logs: pd.DataFrame, live_prices: dict = None
+) -> pd.DataFrame:
+  live_prices = live_prices or {}
+  rows = []
+
+  for _, r in df_logs.iterrows():
+    cols = list(df_logs.columns)
+    lower_map = {str(c).strip().lower(): c for c in cols}
+
+    # التاريخ
+    date_val = ""
+    for k in ("timestamp", "entry_timestamp", "date", "العمود 1"):
+      if k in lower_map and pd.notna(r[lower_map[k]]):
+        date_val = str(r[lower_map[k]]).strip()
+        break
+    if not date_val and len(cols) >= 1:
+      date_val = str(r[cols[0]]).strip()
+
+    # اسم الشركة
+    symbol_val = ""
+    for k in ("symbol", "ticker", "العمود 2"):
+      if k in lower_map and pd.notna(r[lower_map[k]]):
+        symbol_val = str(r[lower_map[k]]).strip()
+        break
+    if not symbol_val and len(cols) >= 2:
+      symbol_val = str(r[cols[1]]).strip()
+
+    # الكمية
+    qty_val = None
+    for k in ("qty", "quantity", "العمود 5", "العمود 4"):
+      if k in lower_map:
+        qty_val = _to_float_clean(r[lower_map[k]])
+        if qty_val is not None:
+          break
+    if qty_val is None and len(cols) >= 5:
+      qty_val = _to_float_clean(r[cols[4]])
+
+    # سعر الدخول
+    entry_val = None
+    for k in ("entry_price", "price", "العمود 6", "العمود 5"):
+      if k in lower_map:
+        entry_val = _to_float_clean(r[lower_map[k]])
+        if entry_val is not None:
+          break
+    if entry_val is None and len(cols) >= 6:
+      entry_val = _to_float_clean(r[cols[5]])
+
+    # الربح والخسارة والنسبة
+    pnl_val = None
+    for k in ("net_pnl_usd", "gross_pnl_usd", "pnl", "profit"):
+      if k in lower_map:
+        pnl_val = _to_float_clean(r[lower_map[k]])
+        if pnl_val is not None:
+          break
+
+    pnl_pct_val = None
+    for k in ("pnl_pct", "profit_pct", "return_pct"):
+      if k in lower_map:
+        pnl_pct_val = _to_float_clean(r[lower_map[k]])
+        if pnl_pct_val is not None:
+          break
+
+    # إذا لم يكن الربح مسجلاً في السجل، نحسبه من السعر اللحظي إذا كان السهم متوفراً
+    sym_upper = symbol_val.upper()
+    if (
+        (pnl_val is None or pnl_pct_val is None)
+        and sym_upper in live_prices
+        and entry_val
+        and entry_val > 0
+        and qty_val
+    ):
+      cur_px = live_prices[sym_upper]
+      if pnl_val is None:
+        pnl_val = (cur_px - entry_val) * qty_val
+      if pnl_pct_val is None:
+        pnl_pct_val = ((cur_px - entry_val) / entry_val) * 100.0
+
+    rows.append({
+        "التاريخ": date_val,
+        "اسم الشركة": symbol_val,
+        "الكمية": int(qty_val) if qty_val is not None and qty_val.is_integer() else (qty_val if qty_val is not None else 0),
+        "سعر الدخول": entry_val if entry_val is not None else 0.0,
+        "الربح والخسارة": pnl_val if pnl_val is not None else 0.0,
+        "نسبة الربح أو الخسارة": pnl_pct_val if pnl_pct_val is not None else 0.0,
+    })
+
+  return pd.DataFrame(rows)
+
+
 def color_pnl(val):
   if isinstance(val, (int, float)):
     if val > 0:
@@ -239,7 +345,7 @@ def color_pnl(val):
   return "color: #c9d1d9;"
 
 
-def render_sheet_section(account_name: str, acc_data: dict):
+def render_sheet_section(account_name: str, acc_data: dict, live_prices: dict = None):
   sheet_url = acc_data["SHEET_CSV_URL"]
   webhook_url = acc_data.get("WEBHOOK_URL", "").strip()
   edit_url = extract_sheet_edit_url(sheet_url)
@@ -256,10 +362,18 @@ def render_sheet_section(account_name: str, acc_data: dict):
   try:
     df_logs = load_sheet_csv(sheet_url)
     if not df_logs.empty:
+      formatted_logs = format_logs_custom_columns(df_logs.tail(20), live_prices=live_prices)
       st.caption(
           f"إجمالي السجلات المتاحة: {len(df_logs)} — عرض آخر 20 عملية"
       )
-      st.dataframe(df_logs.tail(20), use_container_width=True)
+      styled_logs = formatted_logs.style.map(
+          color_pnl, subset=["الربح والخسارة", "نسبة الربح أو الخسارة"]
+      ).format({
+          "سعر الدخول": "${:.2f}",
+          "الربح والخسارة": "${:+.2f}",
+          "نسبة الربح أو الخسارة": "{:+.2f}%",
+      })
+      st.dataframe(styled_logs, use_container_width=True)
     else:
       st.warning(
           "ملف جوجل شيت فارغ حالياً — لا توجد صفوف بيانات في رابط التصدير"
@@ -290,6 +404,7 @@ def render_sheet_section(account_name: str, acc_data: dict):
 
 
 def render_account_dashboard(account_name, acc_data):
+  live_prices = {}
   api = get_alpaca_client(acc_data)
   if api:
     try:
@@ -320,6 +435,8 @@ def render_account_dashboard(account_name, acc_data):
         for p in positions:
           qty = int(float(p.qty))
           entry_price = float(p.avg_entry_price)
+          cur_price = float(p.current_price)
+          live_prices[str(p.symbol).upper()] = cur_price
           total_cost = qty * entry_price
           unrealized_pl = float(p.unrealized_pl)
           unrealized_plpc = float(p.unrealized_plpc) * 100
@@ -329,7 +446,7 @@ def render_account_dashboard(account_name, acc_data):
               "الكمية": qty,
               "سعر الدخول": entry_price,
               "مجموع الشراء": total_cost,
-              "السعر اللحظي": float(p.current_price),
+              "السعر اللحظي": cur_price,
               "الربح/الخسارة ($)": unrealized_pl,
               "الربح/الخسارة (%)": unrealized_plpc,
           })
@@ -352,8 +469,7 @@ def render_account_dashboard(account_name, acc_data):
   else:
     st.error("فشل الاتصال بمنصة التداول لهذا الحساب.")
 
-  # عرض قسم Google Sheets بشكل مستقل حتى لا يتأثر بأخطاء Alpaca
-  render_sheet_section(account_name, acc_data)
+  render_sheet_section(account_name, acc_data, live_prices=live_prices)
 
 
 tabs = st.tabs([
