@@ -117,6 +117,16 @@ ACCOUNTS = {
         "SECRET_KEY": "EWZCVnAoXTYuWqsozzTCuMqHbJHGBykGpZZ8vpzhkBgr",
         "BASE_URL": "https://paper-api.alpaca.markets",
     },
+        "الحساب الثاني - bot23 ($2000)": {
+        "API_KEY": "PKHYXVSLBBAERI36NKOLIYFMSF",
+        "SECRET_KEY": "7zFRnzkXdfQwzxmjMTJpBZY8iPuL3GNwJgDRmQUWr1D2",
+        "BASE_URL": "https://paper-api.alpaca.markets",
+    },
+        "الحساب الثاني - bot24 ($2000)": {
+        "API_KEY": "PKBXYOEOPKWAGHQ7XPV3DPQTN7",
+        "SECRET_KEY": "9LykXzdHmGQ4wzrvoVpoqxboatXfnpuXymLgLQyzvUrM",
+        "BASE_URL": "https://paper-api.alpaca.markets",
+    },
 }
 
 
