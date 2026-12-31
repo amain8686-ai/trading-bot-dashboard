@@ -138,6 +138,24 @@ def get_alpaca_client(acc_config):
     return None
 
 
+@st.cache_data(ttl=15)
+def fetch_live_price_for_symbol(
+    api_key: str, secret_key: str, base_url: str, symbol: str
+):
+  sym = (symbol or "").strip().upper()
+  if not sym or not sym.isalpha():
+    return None
+  try:
+    client = get_alpaca_client_cached(api_key, secret_key, base_url)
+    trade = client.get_latest_trade(sym)
+    px = getattr(trade, "price", None)
+    if px is not None and float(px) > 0:
+      return float(px)
+  except Exception:
+    pass
+  return None
+
+
 def _is_header_like_row(values) -> bool:
   known_headers = {
       "trade_id",
@@ -235,7 +253,6 @@ def _to_float_clean(val):
   s = str(val).strip().replace("$", "").replace("%", "").replace("+", "")
   if not s:
     return None
-  # دعم الفاصلة العشرية مثل 127,94
   if "," in s and "." not in s:
     s = s.replace(",", ".")
   else:
@@ -247,9 +264,9 @@ def _to_float_clean(val):
 
 
 def format_logs_custom_columns(
-    df_logs: pd.DataFrame, live_prices: dict = None
+    df_logs: pd.DataFrame, acc_data: dict, live_prices: dict = None
 ) -> pd.DataFrame:
-  live_prices = live_prices or {}
+  live_prices = dict(live_prices or {})
   rows = []
 
   for _, r in df_logs.iterrows():
@@ -274,9 +291,9 @@ def format_logs_custom_columns(
     if not symbol_val and len(cols) >= 2:
       symbol_val = str(r[cols[1]]).strip()
 
-    # الكمية
+    # الكمية (في الشيت الحالي: العمود 5)
     qty_val = None
-    for k in ("qty", "quantity", "العمود 5", "العمود 4"):
+    for k in ("qty", "quantity", "العمود 5"):
       if k in lower_map:
         qty_val = _to_float_clean(r[lower_map[k]])
         if qty_val is not None:
@@ -284,15 +301,31 @@ def format_logs_custom_columns(
     if qty_val is None and len(cols) >= 5:
       qty_val = _to_float_clean(r[cols[4]])
 
-    # سعر الدخول
+    # سعر الدخول (في الشيت الحالي: العمود 6)
     entry_val = None
-    for k in ("entry_price", "price", "العمود 6", "العمود 5"):
+    for k in ("entry_price", "price", "العمود 6"):
       if k in lower_map:
         entry_val = _to_float_clean(r[lower_map[k]])
         if entry_val is not None:
           break
     if entry_val is None and len(cols) >= 6:
       entry_val = _to_float_clean(r[cols[5]])
+
+    # السعر اللحظي
+    sym_upper = symbol_val.upper()
+    cur_px = live_prices.get(sym_upper)
+    if cur_px is None and sym_upper:
+      fetched_px = fetch_live_price_for_symbol(
+          acc_data["API_KEY"],
+          acc_data["SECRET_KEY"],
+          acc_data["BASE_URL"],
+          sym_upper,
+      )
+      if fetched_px is not None:
+        cur_px = fetched_px
+        live_prices[sym_upper] = cur_px
+    if cur_px is None:
+      cur_px = entry_val if entry_val is not None else 0.0
 
     # الربح والخسارة والنسبة
     pnl_val = None
@@ -309,16 +342,7 @@ def format_logs_custom_columns(
         if pnl_pct_val is not None:
           break
 
-    # إذا لم يكن الربح مسجلاً في السجل، نحسبه من السعر اللحظي إذا كان السهم متوفراً
-    sym_upper = symbol_val.upper()
-    if (
-        (pnl_val is None or pnl_pct_val is None)
-        and sym_upper in live_prices
-        and entry_val
-        and entry_val > 0
-        and qty_val
-    ):
-      cur_px = live_prices[sym_upper]
+    if entry_val and entry_val > 0 and qty_val:
       if pnl_val is None:
         pnl_val = (cur_px - entry_val) * qty_val
       if pnl_pct_val is None:
@@ -327,10 +351,17 @@ def format_logs_custom_columns(
     rows.append({
         "التاريخ": date_val,
         "اسم الشركة": symbol_val,
-        "الكمية": int(qty_val) if qty_val is not None and qty_val.is_integer() else (qty_val if qty_val is not None else 0),
+        "الكمية": (
+            int(qty_val)
+            if qty_val is not None and qty_val.is_integer()
+            else (qty_val if qty_val is not None else 0)
+        ),
         "سعر الدخول": entry_val if entry_val is not None else 0.0,
+        "السعر اللحظي": cur_px,
         "الربح والخسارة": pnl_val if pnl_val is not None else 0.0,
-        "نسبة الربح أو الخسارة": pnl_pct_val if pnl_pct_val is not None else 0.0,
+        "نسبة الربح أو الخسارة": (
+            pnl_pct_val if pnl_pct_val is not None else 0.0
+        ),
     })
 
   return pd.DataFrame(rows)
@@ -345,7 +376,9 @@ def color_pnl(val):
   return "color: #c9d1d9;"
 
 
-def render_sheet_section(account_name: str, acc_data: dict, live_prices: dict = None):
+def render_sheet_section(
+    account_name: str, acc_data: dict, live_prices: dict = None
+):
   sheet_url = acc_data["SHEET_CSV_URL"]
   webhook_url = acc_data.get("WEBHOOK_URL", "").strip()
   edit_url = extract_sheet_edit_url(sheet_url)
@@ -357,12 +390,15 @@ def render_sheet_section(account_name: str, acc_data: dict, live_prices: dict = 
   with col_btn:
     if st.button("🔄 تحديث السجل", key=f"refresh_{account_name}"):
       load_sheet_csv.clear()
+      fetch_live_price_for_symbol.clear()
       st.rerun()
 
   try:
     df_logs = load_sheet_csv(sheet_url)
     if not df_logs.empty:
-      formatted_logs = format_logs_custom_columns(df_logs.tail(20), live_prices=live_prices)
+      formatted_logs = format_logs_custom_columns(
+          df_logs.tail(20), acc_data=acc_data, live_prices=live_prices
+      )
       st.caption(
           f"إجمالي السجلات المتاحة: {len(df_logs)} — عرض آخر 20 عملية"
       )
@@ -370,6 +406,7 @@ def render_sheet_section(account_name: str, acc_data: dict, live_prices: dict = 
           color_pnl, subset=["الربح والخسارة", "نسبة الربح أو الخسارة"]
       ).format({
           "سعر الدخول": "${:.2f}",
+          "السعر اللحظي": "${:.2f}",
           "الربح والخسارة": "${:+.2f}",
           "نسبة الربح أو الخسارة": "{:+.2f}%",
       })
