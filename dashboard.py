@@ -112,6 +112,11 @@ ACCOUNTS = {
         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1Snj3Y-NDVf7quCEgTRelQ3LBmBR5J1hqwgd0RVe7UgM/export?format=csv",
         "WEBHOOK_URL": "",
     },
+        "الحساب الثاني - bot22 ($1000)": {
+        "API_KEY": "PKTZJVALDFGKCH5XDJL2HUFSVI",
+        "SECRET_KEY": "EWZCVnAoXTYuWqsozzTCuMqHbJHGBykGpZZ8vpzhkBgr",
+        "BASE_URL": "https://paper-api.alpaca.markets",
+    },
 }
 
 
