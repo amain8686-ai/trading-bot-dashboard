@@ -1,4 +1,5 @@
 from io import StringIO
+import re
 import time
 import alpaca_trade_api as tradeapi
 import pandas as pd
@@ -14,7 +15,8 @@ st.set_page_config(
 )
 
 # --- تنسيق CSS النظيف والثابت بدون تضليل أو مشاكل في الجوال ---
-st.markdown("""
+st.markdown(
+    """
     <style>
     .stApp, header[data-testid="stHeader"], [data-testid="stToolbar"] {
         background-color: #0d1117 !important;
@@ -76,14 +78,16 @@ st.markdown("""
         border-color: #30363d !important;
     }
     </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 col_head1, col_head2 = st.columns([3, 1])
 with col_head1:
   st.title("💰 منصة إدارة المحافظ الآلية")
   st.caption("مركز التحكم والرقابة اللحظية على بوتات التداول")
 with col_head2:
-  auto_refresh = st.toggle("⏱️ تحديث تلقائي (10 ثوانٍ)", value=True)
+  auto_refresh = st.toggle("⏱️ تحديث تلقائي (10 ثوانٍ)", value=False)
 
 # --- تعريف بيانات الحسابات ومفاتيح الربط وجداول السجلات السحابية ---
 ACCOUNTS = {
@@ -92,20 +96,30 @@ ACCOUNTS = {
         "SECRET_KEY": "BfedKiSscrEduLg5vr4PmQZs7WC7bdqBwB7FihAb52Nu",
         "BASE_URL": "https://paper-api.alpaca.markets",
         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1-cHemGWEhpangjIRDlle0QrS_hbmVpA3F2l2cIOJlug/export?format=csv",
+        "WEBHOOK_URL": "https://script.google.com/macros/s/AKfycbw65tY92DG0sZvLoQDZ__wbqrR6pXFE0jJMSB3hDRXu6hagImXxJM66HFmS9T3U8R1f/exec",
     },
     "الحساب الثاني - bot2 ($2000)": {
         "API_KEY": "PKHFNJDQC26HGBWQFO73Y7HDSY",
         "SECRET_KEY": "36eRTiJbWcXwL3KtVVV6r8Ffwv1qbHH22sPukDmZi8DM",
         "BASE_URL": "https://paper-api.alpaca.markets",
         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/19vWt12gBetvjr5lfo6JnJ-m4-IoXDQ7bWFP0VXUc4AA/export?format=csv",
+        "WEBHOOK_URL": "",
     },
     "الحساب الثاني - bot_account2 ($2000)": {
         "API_KEY": "PKLH6GLYVFCPPTCJHVQSKCLLZZ",
         "SECRET_KEY": "CWECUP7EUZQ53VTwTgmPoYCdEcwu9kwMJNnim7ZcQ14A",
         "BASE_URL": "https://paper-api.alpaca.markets",
         "SHEET_CSV_URL": "https://docs.google.com/spreadsheets/d/1Snj3Y-NDVf7quCEgTRelQ3LBmBR5J1hqwgd0RVe7UgM/export?format=csv",
+        "WEBHOOK_URL": "",
     },
 }
+
+
+def extract_sheet_edit_url(sheet_url: str) -> str:
+  match = re.search(r"/spreadsheets/d/([a-zA-Z0-9-_]+)", sheet_url or "")
+  if match:
+    return f"https://docs.google.com/spreadsheets/d/{match.group(1)}/edit"
+  return sheet_url
 
 
 @st.cache_resource
@@ -138,20 +152,20 @@ def _parse_csv_safely(source) -> pd.DataFrame:
     )
 
 
-@st.cache_data(ttl=10)
-def load_sheet_csv(sheet_url: str) -> pd.DataFrame:
+def fetch_sheet_raw_and_df(sheet_url: str):
   url = sheet_url.strip()
   resp = requests.get(url, timeout=15)
   resp.raise_for_status()
   text = resp.text.strip()
+
   if not text:
-    return pd.DataFrame()
+    return resp.status_code, 0, pd.DataFrame()
 
   lower_text = text.lower()
   if lower_text.startswith("<!doctype html") or lower_text.startswith("<html"):
     raise ValueError(
         "الرابط يُرجع صفحة HTML وليس بيانات CSV. تأكدي من مشاركة ملف Google"
-        " Sheets للعامة بصلاحية عارض."
+        " Sheets للعامة بصلاحية عارض (Anyone with the link - Viewer)."
     )
 
   if text.startswith("[") or text.startswith("{"):
@@ -159,10 +173,19 @@ def load_sheet_csv(sheet_url: str) -> pd.DataFrame:
     if isinstance(data, dict):
       for key in ("data", "rows", "logs", "records"):
         if key in data and isinstance(data[key], list):
-          return pd.DataFrame(data[key])
-    return pd.DataFrame(data)
+          df = pd.DataFrame(data[key])
+          return resp.status_code, len(text), df
+    df = pd.DataFrame(data)
+    return resp.status_code, len(text), df
 
-  return _parse_csv_safely(StringIO(text))
+  df = _parse_csv_safely(StringIO(text))
+  return resp.status_code, len(text), df
+
+
+@st.cache_data(ttl=10)
+def load_sheet_csv(sheet_url: str) -> pd.DataFrame:
+  _, _, df = fetch_sheet_raw_and_df(sheet_url)
+  return df
 
 
 def color_pnl(val):
@@ -174,7 +197,11 @@ def color_pnl(val):
   return "color: #c9d1d9;"
 
 
-def render_sheet_section(account_name: str, sheet_url: str):
+def render_sheet_section(account_name: str, acc_data: dict):
+  sheet_url = acc_data["SHEET_CSV_URL"]
+  webhook_url = acc_data.get("WEBHOOK_URL", "").strip()
+  edit_url = extract_sheet_edit_url(sheet_url)
+
   st.divider()
   col_title, col_btn = st.columns([4, 1])
   with col_title:
@@ -192,9 +219,32 @@ def render_sheet_section(account_name: str, sheet_url: str):
       )
       st.dataframe(df_logs.tail(20), use_container_width=True)
     else:
-      st.warning("ملف جوجل شيت فارغ حالياً.")
+      st.warning(
+          "ملف جوجل شيت فارغ حالياً — لا توجد صفوف بيانات في رابط التصدير"
+          " المرتبط بهذا الحساب."
+      )
   except Exception as e:
     st.warning(f"تعذر قراءة بيانات جدول جوجل شيت.\nالسبب: {e}")
+
+  with st.expander("🔍 فحص حالة رابط الشيت والاتصال"):
+    st.markdown(f"- **فتح ملف Google Sheets مباشرة:** [اضغطي هنا]({edit_url})")
+    st.code(sheet_url, language="text")
+    if webhook_url:
+      st.caption("رابط Webhook المرتبط بالبوت:")
+      st.code(webhook_url, language="text")
+
+    if st.button("اختبار جلب الرابط الآن", key=f"diag_{account_name}"):
+      try:
+        status_code, char_len, diag_df = fetch_sheet_raw_and_df(sheet_url)
+        st.success(
+            f"حالة الاتصال: HTTP {status_code} | حجم البيانات المستلمة:"
+            f" {char_len} حرف | عدد الصفوف: {len(diag_df)} | عدد الأعمدة:"
+            f" {len(diag_df.columns)}"
+        )
+        if not diag_df.empty:
+          st.dataframe(diag_df.head(5), use_container_width=True)
+      except Exception as diag_err:
+        st.error(f"فشل اختبار الرابط: {diag_err}")
 
 
 def render_account_dashboard(account_name, acc_data):
@@ -207,7 +257,9 @@ def render_account_dashboard(account_name, acc_data):
       buying_power = float(account_info.buying_power)
 
       positions = api.list_positions()
-      total_unrealized_pl = sum(float(p.unrealized_pl) for p in positions) if positions else 0.0
+      total_unrealized_pl = (
+          sum(float(p.unrealized_pl) for p in positions) if positions else 0.0
+      )
 
       col1, col2, col3, col4 = st.columns(4)
       col1.metric("إجمالي المحفظة", f"${equity:,.2f}")
@@ -259,7 +311,7 @@ def render_account_dashboard(account_name, acc_data):
     st.error("فشل الاتصال بمنصة التداول لهذا الحساب.")
 
   # عرض قسم Google Sheets بشكل مستقل حتى لا يتأثر بأخطاء Alpaca
-  render_sheet_section(account_name, acc_data["SHEET_CSV_URL"])
+  render_sheet_section(account_name, acc_data)
 
 
 tabs = st.tabs([
@@ -285,7 +337,9 @@ with tabs[0]:
         cash = float(acc.cash)
         positions = api.list_positions()
         pos_count = len(positions)
-        acc_pl = sum(float(p.unrealized_pl) for p in positions) if positions else 0.0
+        acc_pl = (
+            sum(float(p.unrealized_pl) for p in positions) if positions else 0.0
+        )
         total_combined_equity += eq
         total_combined_pl += acc_pl
       except Exception:
